@@ -10,4 +10,5 @@ use (
 	./storage/nosql/redis
 	./storage/sql
 	./tokener
+	./validator
 )
