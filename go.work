@@ -7,4 +7,5 @@ use (
 	./server
 	./server/root-ctx
 	./storage/drivers/postgres
+	./storage/nosql/redis
 )
