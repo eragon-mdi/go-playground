@@ -45,4 +45,47 @@ endif
 	go work use "$$VERDIR"; \
 	'
 
+# usage: make release-module MODULE=semaphore/v2
+release-module:
+ifndef M
+	$(error MODULE is not set. Usage: make release-module M=<module_path>)
+endif
+	@$(MAKE) -s commit-module MODULE=$(M)
+	@$(MAKE) -s tag-module MODULE=$(M)
+	@$(MAKE) -s push-module MODULE=$(M)
+	@echo "Release process finished for $(M)"
 
+commit-module:
+ifndef MODULE
+	$(error MODULE is not set. Usage: make commit-module MODULE=<module_name>)
+endif
+	@git add $(MODULE) go.work
+	@git commit
+	@echo "Committed $(MODULE) and updated go.work"
+
+# usage: make tag-module MODULE=semaphore/v2
+tag-module:
+ifndef MODULE
+	$(error MODULE is not set. Usage: make tag-module MODULE=<module_path>)
+endif
+	@bash -c '\
+		MOD="$(MODULE)"; \
+		CLEAN_MODULE=$$(echo "$$MOD" | sed "s:/*$$::"); \
+		LAST_TAG=$$(git tag -l "$$CLEAN_MODULE*" | sort -V | tail -n1); \
+		if [ -z "$$LAST_TAG" ]; then \
+			echo "No previous tag found for $$CLEAN_MODULE"; \
+		else \
+			echo "Last tag for $$CLEAN_MODULE: $$LAST_TAG"; \
+		fi; \
+		read -p "Enter new tag for $$CLEAN_MODULE: " NEW_TAG; \
+		git tag "$$CLEAN_MODULE/$$NEW_TAG"; \
+		echo "Tagged $$CLEAN_MODULE/$$NEW_TAG"; \
+	'
+
+# usage: make push-module MODULE=semaphore
+push-module:
+ifndef MODULE
+	$(error MODULE is not set. Usage: make push-module MODULE=<module_name>)
+endif
+	@git push origin $$(git tag -l "$(MODULE)/*" | tail -n1)
+	@echo "Pushed commits and latest tag for $(MODULE) to origin"
