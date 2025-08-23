@@ -7,21 +7,25 @@ import (
 
 type Semaphore interface {
 	Acquire()
-	// this Release() can panic(ErrUnnecessaryRelease) if you call it more times than Acquire(),
-	// another way is to use TryRelease()
+	AcquireCtx(context.Context) error
+	// Release() can panic(ErrUnnecessaryRelease) if you call it more times than Acquire(),
+	// another way is to use TryerSemaphore
 	Release()
 
-	AcquireCtx(context.Context) error
+	// Non-block uses
+	TryerSemaphore
 
-	// non-block uses
-	TryAcquire() bool
-	TryRelease() bool
+	// For functional use
+	FunctionalSemaphore
+
+	// Make gorutine with semaphore
+	GoSemaphore
 
 	Metrics
 }
 
 var (
-	ErrUnnecessaryRelease = errors.New("semaphore: unnecessary release")
+	ErrPanicUnnecessaryRelease = errors.New("semaphore: unnecessary release")
 )
 
 type semaphore struct {
@@ -42,7 +46,7 @@ func (s *semaphore) Release() {
 	select {
 	case <-s.tickets:
 	default:
-		panic(ErrUnnecessaryRelease)
+		panic(ErrPanicUnnecessaryRelease)
 	}
 }
 
@@ -53,6 +57,12 @@ func (s *semaphore) AcquireCtx(ctx context.Context) error {
 	case s.tickets <- struct{}{}:
 		return nil
 	}
+}
+
+// TryerSemaphore provides non-blocking semaphore operations.
+type TryerSemaphore interface {
+	TryAcquire() (ok bool)
+	TryRelease() (ok bool)
 }
 
 func (s *semaphore) TryAcquire() bool {
@@ -71,6 +81,89 @@ func (s *semaphore) TryRelease() bool {
 	default:
 		return false
 	}
+}
+
+// FunctionalSemaphore allows executing functions under semaphore control.
+type FunctionalSemaphore interface {
+	Do(do func())
+	DoNonBlock(do func()) (started bool)
+}
+
+func (s *semaphore) Do(do func()) {
+	s.tickets <- struct{}{}
+	defer func() {
+		<-s.tickets
+	}()
+
+	do()
+}
+
+func (s *semaphore) DoNonBlock(do func()) bool {
+	select {
+	case s.tickets <- struct{}{}:
+	default:
+		return false
+	}
+
+	defer func() {
+		<-s.tickets
+	}()
+
+	do()
+
+	return true
+}
+
+func DoWithSem(s FunctionalSemaphore, doFunc func()) {
+	s.Do(doFunc)
+}
+
+func DoWithSemNonBlock(s FunctionalSemaphore, doFunc func()) {
+	s.DoNonBlock(doFunc)
+}
+
+// GoSemaphore provides a way to run functions in goroutines under semaphore control.
+type GoSemaphore interface {
+	Go(do func())
+	GoNonBlock(do func()) (started bool)
+}
+
+func (s *semaphore) Go(do func()) {
+	s.tickets <- struct{}{}
+
+	go func() {
+		defer func() {
+			<-s.tickets
+		}()
+
+		do()
+	}()
+}
+
+func (s *semaphore) GoNonBlock(do func()) bool {
+	select {
+	case s.tickets <- struct{}{}:
+	default:
+		return false
+	}
+
+	go func() {
+		defer func() {
+			<-s.tickets
+		}()
+
+		do()
+	}()
+
+	return true
+}
+
+func GoWithSem(s GoSemaphore, doFunc func()) {
+	s.Go(doFunc)
+}
+
+func GOWithSemNonBlock(s GoSemaphore, doFunc func()) {
+	s.GoNonBlock(doFunc)
 }
 
 // Metrics info
