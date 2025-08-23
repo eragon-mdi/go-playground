@@ -6,4 +6,5 @@ use (
 	./semaphore
 	./server
 	./server/root-ctx
+	./storage/drivers/postgres
 )
