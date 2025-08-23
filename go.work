@@ -9,4 +9,5 @@ use (
 	./storage/drivers/postgres
 	./storage/nosql/redis
 	./storage/sql
+	./tokener
 )
