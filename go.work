@@ -8,4 +8,5 @@ use (
 	./server/root-ctx
 	./storage/drivers/postgres
 	./storage/nosql/redis
+	./storage/sql
 )
