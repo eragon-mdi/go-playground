@@ -1,7 +1,12 @@
 GITHUB_PATH=github.com/eragon-mdi/go-playground
 
 lint:
-	golangci-lint run ./...
+	@bash -c 'rc=0; \
+	for d in $$(find . -type f -name "go.mod" -exec dirname {} \; | sort -u); do \
+	  echo "===== lint: $$d ====="; \
+	  (cd "$$d" && golangci-lint run ./...) || rc=$$?; \
+	done; \
+	exit $$rc'
 
 update-work:
 	@find . -maxdepth 3 -type f -name 'go.mod' -exec dirname {} \; | xargs go work use
